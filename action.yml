@@ -142,7 +142,7 @@ inputs:
   # ---------------------------------------------------------------------------
   upload-dist:
     description: >
-      Upload the dist tree (the configured `dist:` directory, default
+      Upload the dist tree (the `--dist` in `args`, else the configured `dist:` directory, default
       `dist/`, relative to the directory of the config `-f`/`--config` in
       `args` names, else the workdir) as a workflow artifact named "dist-$RUNNER_OS" after running
       anodizer. Set to "true" in split build jobs. With
@@ -155,7 +155,7 @@ inputs:
     description: >
       Download and merge dist-* artifacts before running anodizer. Set to "true"
       in merge jobs. Merges all artifacts matching "dist-*" into the dist tree
-      (the configured `dist:` directory, default `dist/`, relative to the
+      (the `--dist` in `args`, else the configured `dist:` directory, default `dist/`, relative to the
       directory of the config `-f`/`--config` in `args` names, else the
       workdir).
     default: "false"
@@ -179,7 +179,7 @@ inputs:
       mode 0600 and the path is exported as `APK_PRIVATE_KEY_PATH` for
       subsequent steps and the anodizer config to consume. The matching
       public key is derived via `openssl rsa -pubout`, exported as
-      `APK_PUBLIC_KEY_PATH`, and copied into the dist directory (the
+      `APK_PUBLIC_KEY_PATH`, and copied into the dist directory (the `--dist` in `args`, else the
       configured `dist:`, relative to the directory of the config
       `-f`/`--config` in `args` names, else the workdir) as
       `<repo>-apk-signing-key.rsa.pub` so consumers can attach it as
@@ -199,7 +199,10 @@ inputs:
   # ---------------------------------------------------------------------------
   args:
     description: >
-      Arguments to pass to anodizer (e.g. "release --snapshot"). Do NOT embed
+      Arguments to pass to anodizer (e.g. "release --snapshot"). Words are
+      split on whitespace; quote a word that holds a space with '...' or
+      "..." (e.g. `-f "my app/.anodizer.yaml" release`). Nothing is expanded,
+      and a backslash outside quotes is kept as written. Do NOT embed
       secrets or tokens here — this value appears in workflow logs. Pass
       secrets via the `env:` block (e.g. `GITHUB_TOKEN`, `COSIGN_PASSWORD`).
     required: false

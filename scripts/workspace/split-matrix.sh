@@ -11,6 +11,9 @@ anodizer::verb Deriving "build matrix from anodizer targets"
 command -v anodizer > /dev/null 2>&1 \
     || gha_fail "split-matrix: anodizer not found on PATH — the install step must run before the matrix can be derived"
 
+# A quote left open in the args fails the step here, before anodizer runs.
+anodizer_args_words
+
 # A config named by -f/--config in the action's args is the one anodizer
 # reads, so it is passed on to `anodizer targets`.
 config_flags=()

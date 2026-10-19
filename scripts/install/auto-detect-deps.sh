@@ -39,6 +39,9 @@ emit_empty() {
     exit 0
 }
 
+# A quote left open in the args fails the step here, before anodizer runs.
+anodizer_args_words
+
 # anodizer reads the config `-f`/`--config` names, else the one it finds in
 # the workdir; mirror that probe only to give a friendly skip when there is
 # genuinely nothing to detect.
@@ -63,19 +66,19 @@ if cfg=$(anodizer_args_config); then
     config_flags+=(--config="$cfg")
 fi
 scope_flags=()
-_args=()
-read -ra _args <<< "${ANODIZER_ARGS:-}"
-_n=${#_args[@]}
+_n=${#ANODIZER_ARGV[@]}
 _i=0
 while [ "$_i" -lt "$_n" ]; do
-    tok="${_args[$_i]}"
+    tok="${ANODIZER_ARGV[$_i]}"
     case "$tok" in
+        --) break ;;
         --publish-only)    scope_flags+=(--publish-only) ;;
         --skip=*)          scope_flags+=(--skip="${tok#--skip=}") ;;
-        --skip)            _i=$((_i + 1)); [ "$_i" -lt "$_n" ] && scope_flags+=(--skip="${_args[$_i]}") ;;
+        --skip)            _i=$((_i + 1)); [ "$_i" -lt "$_n" ] && scope_flags+=(--skip="${ANODIZER_ARGV[$_i]}") ;;
         --publishers=*)    scope_flags+=(--publishers="${tok#--publishers=}") ;;
-        --publishers)      _i=$((_i + 1)); [ "$_i" -lt "$_n" ] && scope_flags+=(--publishers="${_args[$_i]}") ;;
-        -f | --config)     _i=$((_i + 1)) ;;
+        --publishers)      _i=$((_i + 1)); [ "$_i" -lt "$_n" ] && scope_flags+=(--publishers="${ANODIZER_ARGV[$_i]}") ;;
+        # The next word is this option's value, never a scope flag.
+        -f | --config | --dist) _i=$((_i + 1)) ;;
     esac
     _i=$((_i + 1))
 done

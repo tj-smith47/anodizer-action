@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Invoke `anodizer $ANODIZER_ARGS` with a retry loop for transient
+# Run anodizer on the words of $ANODIZER_ARGS, with a retry loop for transient
 # failures (registry rate limits, network timeouts, Docker push auth
 # expiry).
 #
@@ -59,6 +59,12 @@ attempt_stderr="$(mktemp)"
 dist_input_marker="$(mktemp)"
 trap 'rm -f "$attempt_stderr" "$dist_input_marker"' EXIT
 
+# The args are split once by the shared reader, so the words anodizer runs
+# with are the words every other step read its config and dist from. The
+# stateful-mode checks below match against those words joined by one space.
+anodizer_args_words
+args_line="${ANODIZER_ARGV[*]}"
+
 # The configured output tree (default `dist`); custom `dist:` values must
 # steer the retry cleanup too, or a retry would wipe the wrong directory.
 dist_dir=$(resolve_dist_dir)
@@ -88,7 +94,7 @@ resolve_max_retries() {
     # Stateful modes must run exactly once. A blind whole-pipeline retry of a
     # stateful failure either no-ops into a FALSE-GREEN or double-acts.
     # case-glob matches the flag anywhere in the arg list.
-    case " $ANODIZER_ARGS " in
+    case " $args_line " in
         *" --publish-only "*|*" tag rollback "*)
             anodizer::warn "retry disabled for stateful mode (--publish-only / tag rollback)"
             echo 1
@@ -105,13 +111,13 @@ resolve_max_retries() {
     # above.)
     #
     # LEADING-ANCHORED on the subcommand: the subcommand is always the FIRST
-    # token of ANODIZER_ARGS. Matching a bare ` tag ` anywhere would misroute
+    # word of the args. Matching a bare ` tag ` anywhere would misroute
     # `release --workspace tag` (`tag` is also a stage name) — dangerously
     # flipping a stateful release to 3×-retryable — so we only match `tag` when
     # it leads the arg string.
-    case "$ANODIZER_ARGS " in
+    case "$args_line " in
         "tag "*)
-            case " $ANODIZER_ARGS " in
+            case " $args_line " in
                 *" --push "*|*" --changelog "*)
                     anodizer::warn "retry disabled for a stateful tag (--push / --changelog push a bump commit + a new tag; a blind retry fails on the existing tag or double-applies the writeback)."
                     echo 1
@@ -138,9 +144,9 @@ resolve_max_retries() {
     # names, so `release --skip publish` and `release --snapshot --workspace
     # continue` must NOT match here — only a leading `publish `/`continue `
     # subcommand does.
-    case "$ANODIZER_ARGS " in
+    case "$args_line " in
         "publish "*|"continue "*)
-            case " $ANODIZER_ARGS " in
+            case " $args_line " in
                 *" --dry-run "*|*" --merge "*)
                     echo 3
                     ;;
@@ -157,7 +163,7 @@ resolve_max_retries() {
     # retryable. LEADING-ANCHORED like `tag`: `preflight` is also a stage name
     # (`release --skip preflight`), so a bare token match would flip a stateful
     # release to 3x-retryable.
-    case "$ANODIZER_ARGS " in
+    case "$args_line " in
         "preflight "*)
             echo 3
             return
@@ -175,9 +181,9 @@ resolve_max_retries() {
     # self-tag, so a retry genuinely re-cuts rather than no-opping), --merge
     # consumes a preserved dist behind anodizer's own publish-rerun guard, and
     # --prepare / --split mutate nothing upstream.
-    case " $ANODIZER_ARGS " in
+    case " $args_line " in
         *" release "*)
-            case " $ANODIZER_ARGS " in
+            case " $args_line " in
                 *" --snapshot "*|*" --nightly "*|*" --dry-run "*|*" --merge "*|*" --prepare "*|*" --split "*|*" --announce-only "*)
                     echo 3
                     ;;
@@ -202,11 +208,7 @@ run_attempt() {
     : > "$attempt_stderr"
     # fd 3 carries stdout past the stderr tee; stderr then takes stdout's place
     # in the inner pipeline, landing in the capture file and on the CI log.
-    # shellcheck disable=SC2086
-    # ANODIZER_ARGS is intentionally unquoted: users pass multiple flags
-    # separated by whitespace via `inputs.args` and rely on word splitting
-    # to forward them as distinct argv entries.
-    { anodizer $ANODIZER_ARGS 2>&1 1>&3 3>&- | tee -a "$attempt_stderr" >&2; } 3>&1 \
+    { anodizer "${ANODIZER_ARGV[@]}" 2>&1 1>&3 3>&- | tee -a "$attempt_stderr" >&2; } 3>&1 \
         | tee -a "$ANODIZER_STDOUT_LOG"
 }
 
