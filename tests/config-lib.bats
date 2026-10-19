@@ -16,6 +16,9 @@
 #     and indented lines never match; missing key echoes nothing (rc=0).
 #  4. resolve_dist_dir falls back to "dist" when the key or the whole
 #     config is missing, and passes through relative AND absolute values.
+#  5. A -f/--config in $ANODIZER_ARGS (every spelling) names the config
+#     resolve_dist_dir reads, and a relative dist is joined to that
+#     config's directory; an absolute dist is echoed as written.
 
 load test_helper
 
@@ -267,4 +270,81 @@ _write() {
     _lib resolve_dist_dir
     [ "$status" -eq 0 ]
     [ "$output" = "from-yaml" ]
+}
+
+# ── resolve_dist_dir with -f/--config in ANODIZER_ARGS ───────────────
+
+# Run a snippet with ANODIZER_ARGS set to $1.
+_lib_args() {
+    run bash -c "cd '${WORKDIR}' && export ANODIZER_ARGS='$1' && source '${REPO_ROOT}/scripts/lib/config.sh' && $2"
+}
+
+@test "config-lib: no -f in args -> cwd config read, result unchanged" {
+    _write .anodizer.yaml 'dist: build/out'
+    mkdir -p "${WORKDIR}/sub"
+    _write sub/.anodizer.yaml 'dist: other'
+    _lib_args 'release --snapshot' resolve_dist_dir
+    [ "$status" -eq 0 ]
+    [ "$output" = "build/out" ]
+}
+
+@test "config-lib: -f sub/.anodizer.yaml with default dist -> sub/dist" {
+    mkdir -p "${WORKDIR}/sub"
+    _write sub/.anodizer.yaml 'project_name: x'
+    _write .anodizer.yaml 'dist: root-dist'
+    _lib_args '-f sub/.anodizer.yaml release --snapshot' resolve_dist_dir
+    [ "$status" -eq 0 ]
+    [ "$output" = "sub/dist" ]
+}
+
+@test "config-lib: -f sub/.anodizer.yaml with dist: out -> sub/out" {
+    mkdir -p "${WORKDIR}/sub"
+    _write sub/.anodizer.yaml 'dist: out'
+    _lib_args '-f sub/.anodizer.yaml release --snapshot' resolve_dist_dir
+    [ "$status" -eq 0 ]
+    [ "$output" = "sub/out" ]
+}
+
+@test "config-lib: --config=sub/x.yaml after the subcommand -> sub/<dist>" {
+    mkdir -p "${WORKDIR}/sub"
+    _write sub/x.yaml 'dist: out'
+    _lib_args 'release --snapshot --config=sub/x.yaml' resolve_dist_dir
+    [ "$status" -eq 0 ]
+    [ "$output" = "sub/out" ]
+}
+
+@test "config-lib: --config <path> and -f=<path> spellings both read the named config" {
+    mkdir -p "${WORKDIR}/sub"
+    _write sub/x.toml 'dist = "tout"'
+    _lib_args '--config sub/x.toml release' resolve_dist_dir
+    [ "$status" -eq 0 ]
+    [ "$output" = "sub/tout" ]
+    _lib_args '-f=sub/x.toml release' resolve_dist_dir
+    [ "$status" -eq 0 ]
+    [ "$output" = "sub/tout" ]
+}
+
+@test "config-lib: -f with an absolute dist -> the dist as written" {
+    mkdir -p "${WORKDIR}/sub"
+    _write sub/.anodizer.yaml 'dist: /abs/dist-tree'
+    _lib_args '-f sub/.anodizer.yaml release' resolve_dist_dir
+    [ "$status" -eq 0 ]
+    [ "$output" = "/abs/dist-tree" ]
+}
+
+@test "config-lib: -f naming a config in the cwd -> dist unprefixed" {
+    _write custom.yaml 'dist: out'
+    _lib_args '-f custom.yaml release' resolve_dist_dir
+    [ "$status" -eq 0 ]
+    [ "$output" = "out" ]
+}
+
+@test "config-lib: anodizer_run_config prefers -f over the cwd candidate" {
+    _write .anodizer.yaml 'dist: x'
+    _lib_args '-f sub/y.yaml release' anodizer_run_config
+    [ "$status" -eq 0 ]
+    [ "$output" = "sub/y.yaml" ]
+    _lib_args 'release' anodizer_run_config
+    [ "$status" -eq 0 ]
+    [ "$output" = ".anodizer.yaml" ]
 }

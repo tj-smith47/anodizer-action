@@ -143,7 +143,8 @@ inputs:
   upload-dist:
     description: >
       Upload the dist tree (the configured `dist:` directory, default
-      `dist/`) as a workflow artifact named "dist-$RUNNER_OS" after running
+      `dist/`, relative to the directory of the config `-f`/`--config` in
+      `args` names, else the workdir) as a workflow artifact named "dist-$RUNNER_OS" after running
       anodizer. Set to "true" in split build jobs. With
       `preserve-dist: 'true'` it instead uploads `preserved-dist/` as
       "dist-<shard-label>", so same-OS shards on a determinism matrix
@@ -154,7 +155,9 @@ inputs:
     description: >
       Download and merge dist-* artifacts before running anodizer. Set to "true"
       in merge jobs. Merges all artifacts matching "dist-*" into the dist tree
-      (the configured `dist:` directory, default `dist/`).
+      (the configured `dist:` directory, default `dist/`, relative to the
+      directory of the config `-f`/`--config` in `args` names, else the
+      workdir).
     default: "false"
     required: false
 
@@ -694,6 +697,8 @@ runs:
       id: dist
       shell: bash
       working-directory: ${{ inputs.workdir }}
+      env:
+        ANODIZER_ARGS: ${{ inputs.args }}
       run: "${GITHUB_ACTION_PATH}/scripts/run/resolve-dist-dir.sh"
 
     - name: Download split artifacts
@@ -708,6 +713,8 @@ runs:
       if: inputs.download-dist == 'true'
       shell: bash
       working-directory: ${{ inputs.workdir }}
+      env:
+        ANODIZER_ARGS: ${{ inputs.args }}
       run: "${GITHUB_ACTION_PATH}/scripts/workspace/verify-split.sh"
 
     - name: Produce split matrix
@@ -806,6 +813,7 @@ runs:
       shell: bash
       working-directory: ${{ inputs.workdir }}
       env:
+        ANODIZER_ARGS: ${{ inputs.args }}
         ANODIZER_STDOUT_LOG: ${{ runner.temp }}/anodizer-stdout.log
       run: "${GITHUB_ACTION_PATH}/scripts/run/outputs.sh"
 
@@ -823,6 +831,8 @@ runs:
       id: attest-subjects
       shell: bash
       working-directory: ${{ inputs.workdir }}
+      env:
+        ANODIZER_ARGS: ${{ inputs.args }}
       run: "${GITHUB_ACTION_PATH}/scripts/run/attest-subjects.sh"
 
     - name: Attest build provenance

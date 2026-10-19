@@ -51,7 +51,7 @@ means the input has no default.
 | `docker-password` | Registry password or token (e.g. `secrets.GITHUB_TOKEN` for ghcr.io). | `—` | no |
 | `docker-registry` | Container registry to log in to (e.g. `ghcr.io`). When set, the action logs in and sets up QEMU + buildx for multi-platform builds. | `—` | no |
 | `docker-username` | Registry username. Defaults to `github.actor` (via `GITHUB_ACTOR`) when unset. | `—` | no |
-| `download-dist` | Before running anodizer, download and merge all `dist-*` artifacts into the dist tree (the configured `dist:` directory, default `dist/`). Set to `true` in merge jobs. | `false` | no |
+| `download-dist` | Before running anodizer, download and merge all `dist-*` artifacts into the dist tree (the configured `dist:` directory, default `dist/`, relative to the directory of the config `-f`/`--config` in `args` names, else the workdir). Set to `true` in merge jobs. | `false` | no |
 | `from-artifact` | Download a pre-built anodizer binary from a workflow artifact instead of GitHub releases. Set to the artifact name (e.g. `anodizer-linux`); pair with `artifact-run-id` for cross-workflow downloads. | `—` | no |
 | `from-branch` | Shallow-clone `tj-smith47/anodizer` at the given branch (e.g. `my-feature`) and build it from source. Branch name only — the repo is hardcoded; no owner prefix or SHA. Rust is auto-installed. Mutually exclusive with `version`, `from-artifact`, and `from-source`. | `""` | no |
 | `from-source` | Build anodizer from source in the current workdir (bootstrap mode). Rust is auto-installed — you do not also need `install-rust: true`. | `false` | no |
@@ -63,7 +63,7 @@ means the input has no default.
 | `reclaim-disk` | Reclaim large, build-irrelevant runner caches before heavy build/packaging so disk-tight runners don't fail with "No space left on device". `auto` reclaims caches a Rust release pipeline never uses (iOS/tvOS/watchOS simulator runtimes on macOS, large preinstalled SDKs on Linux) but **only** on GitHub-hosted runners; `true` forces it on any runner; `false` disables it. | `auto` | no |
 | `resolve-workspace` | Resolve the triggering tag to a crate name via `anodizer resolve-tag`. Set to `true` on tag-triggered release workflows. Populates the `workspace`, `crate-path`, and `has-builds` outputs. | `false` | no |
 | `shard-label` | Per-shard suffix appended to preserved-dist manifests (`context-<shard-label>.json`, etc.). The caller names each shard explicitly. Required when `preserve-dist: 'true'`. | `""` | no |
-| `upload-dist` | After running anodizer, upload the dist tree (the configured `dist:` directory, default `dist/`) as a workflow artifact named `dist-$RUNNER_OS`. With `preserve-dist: 'true'` it uploads `preserved-dist/` as `dist-<shard-label>` instead. | `false` | no |
+| `upload-dist` | After running anodizer, upload the dist tree (the configured `dist:` directory, default `dist/`, relative to the directory of the config `-f`/`--config` in `args` names, else the workdir) as a workflow artifact named `dist-$RUNNER_OS`. With `preserve-dist: 'true'` it uploads `preserved-dist/` as `dist-<shard-label>` instead. | `false` | no |
 | `version` | Anodizer version to install from GitHub releases: an exact tag (e.g. `v0.8.0`), the literal `latest` (newest stable), or `nightly` (newest `vX.Y.Z-<sha>-nightly` tag). No semver ranges (`~> v2`). Must not be combined with `from-artifact`, `from-source`, or `from-branch`. | `latest` | no |
 | `workdir` | Working directory (below repository root). | `.` | no |
 
@@ -740,7 +740,7 @@ build no upstream state**. Build and preview legs (`--snapshot`, `--nightly`,
 `--dry-run`, `--merge`, `--prepare`, `--split`, `--announce-only`) and the
 standalone `preflight` subcommand retry on a transient failure (registry rate
 limits, Docker push auth expiry, network blips). Between retries the step prunes
-generated artifacts from the dist tree (the configured `dist:` directory) so the
+generated artifacts from the dist tree (the configured `dist:` directory, relative to the directory of the config `-f`/`--config` names, else the workdir) so the
 rebuild can't hit "already exists" collisions — **unless** any split/preserved
 context manifest is present (`context.json` / `context-<shard>.json` at the dist
 root, or `context*.json` in any first-level subdir). In that case cleanup is

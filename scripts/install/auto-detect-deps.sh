@@ -39,9 +39,10 @@ emit_empty() {
     exit 0
 }
 
-# anodizer auto-discovers the config in the workdir; mirror that probe only to
-# give a friendly skip when there is genuinely nothing to detect.
-if ! find_anodizer_config > /dev/null; then
+# anodizer reads the config `-f`/`--config` names, else the one it finds in
+# the workdir; mirror that probe only to give a friendly skip when there is
+# genuinely nothing to detect.
+if ! anodizer_run_config > /dev/null; then
     gha_warning "auto-install: no anodizer config found, skipping"
     anodizer::warn "no anodizer config found; nothing to auto-install"
     emit_empty
@@ -58,6 +59,9 @@ fi
 # the args (the subcommand, version overrides, ...) is irrelevant to the tool
 # enumeration and is dropped.
 config_flags=()
+if cfg=$(anodizer_args_config); then
+    config_flags+=(--config="$cfg")
+fi
 scope_flags=()
 _args=()
 read -ra _args <<< "${ANODIZER_ARGS:-}"
@@ -71,9 +75,7 @@ while [ "$_i" -lt "$_n" ]; do
         --skip)            _i=$((_i + 1)); [ "$_i" -lt "$_n" ] && scope_flags+=(--skip="${_args[$_i]}") ;;
         --publishers=*)    scope_flags+=(--publishers="${tok#--publishers=}") ;;
         --publishers)      _i=$((_i + 1)); [ "$_i" -lt "$_n" ] && scope_flags+=(--publishers="${_args[$_i]}") ;;
-        --config=*)        config_flags+=(--config="${tok#--config=}") ;;
-        -f=*)              config_flags+=(--config="${tok#-f=}") ;;
-        -f | --config)     _i=$((_i + 1)); [ "$_i" -lt "$_n" ] && config_flags+=(--config="${_args[$_i]}") ;;
+        -f | --config)     _i=$((_i + 1)) ;;
     esac
     _i=$((_i + 1))
 done

@@ -295,6 +295,17 @@ _no_dep() { [[ ",$(_deps)," != *",$1,"* ]]; }
     grep -qE -- '--config=custom.yaml +tools' "$FAKE_ARGS_LOG"
 }
 
+@test "config: a config named by -f in a subdirectory is found with none in the workdir" {
+    rm -f "${WORKDIR}/.anodizer.yaml"
+    mkdir -p "${WORKDIR}/sub"
+    printf 'version: 2\n' > "${WORKDIR}/sub/.anodizer.yaml"
+    _fake_anodizer '{"schema_version":1,"tools":[]}'
+    _run "-f sub/.anodizer.yaml release"
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"no anodizer config"* ]]
+    grep -qE -- '--config=sub/.anodizer.yaml +tools' "$FAKE_ARGS_LOG"
+}
+
 # ── failure visibility ───────────────────────────────────────────────────────
 
 @test "warn: a required tool with no install recipe warns loudly and is not dropped silently" {

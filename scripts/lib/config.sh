@@ -13,7 +13,8 @@
 #
 #   source "${GITHUB_ACTION_PATH}/scripts/lib/config.sh"
 #   cfg=$(find_anodizer_config)   # first match in binary order; rc=1 if none
-#   dist=$(resolve_dist_dir)      # configured `dist` value, default "dist"
+#   cfg=$(anodizer_run_config)    # the -f/--config in $ANODIZER_ARGS, else the above
+#   dist=$(resolve_dist_dir)      # that config's `dist`, default "dist", under its directory
 
 ANODIZER_CONFIG_CANDIDATES=(
     .anodizer.yaml
@@ -68,17 +69,59 @@ anodizer_config_dist_value() {
     fi
 }
 
-# Echo the dist directory the anodizer run will use in the current
-# directory: the configured `dist` value when a config sets one, else the
-# binary's default "dist".
+# Echo the config path named by `-f <path>`, `-f=<path>`, `--config <path>`
+# or `--config=<path>` in $ANODIZER_ARGS (the action's `args` input), the
+# last one when several are given. Returns 1 (echoing nothing) when none is.
+anodizer_args_config() {
+    local args=() tok path="" i=0 n
+    read -ra args <<< "${ANODIZER_ARGS:-}"
+    n=${#args[@]}
+    while [ "$i" -lt "$n" ]; do
+        tok="${args[$i]}"
+        case "$tok" in
+            --config=*) path="${tok#--config=}" ;;
+            -f=*) path="${tok#-f=}" ;;
+            -f | --config)
+                i=$((i + 1))
+                [ "$i" -lt "$n" ] && path="${args[$i]}"
+                ;;
+        esac
+        i=$((i + 1))
+    done
+    [ -n "$path" ] || return 1
+    echo "$path"
+}
+
+# Echo the config the anodizer run reads: the one `-f`/`--config` names,
+# else the first candidate in the current directory. Returns 1 when neither.
+anodizer_run_config() {
+    anodizer_args_config || find_anodizer_config
+}
+
+# Echo the dist directory the anodizer run will use. anodizer changes into
+# the directory of its config before it runs, so a relative `dist` (the
+# configured value, else the default "dist") is joined to that directory;
+# an absolute one is echoed as written. With no `-f`, the config sits in the
+# current directory and the value is echoed unchanged.
 resolve_dist_dir() {
-    local cfg d
-    if cfg=$(find_anodizer_config); then
-        d=$(anodizer_config_dist_value "$cfg")
-        if [ -n "$d" ]; then
-            echo "$d"
-            return
+    local cfg d="" dir
+    if cfg=$(anodizer_run_config); then
+        if [ -f "$cfg" ]; then
+            d=$(anodizer_config_dist_value "$cfg")
         fi
+        dir=$(dirname "$cfg")
+    else
+        dir=.
     fi
-    echo "dist"
+    d="${d:-dist}"
+    case "$d" in
+        /*) echo "$d" ;;
+        *)
+            if [ "$dir" = "." ]; then
+                echo "$d"
+            else
+                echo "${dir%/}/${d}"
+            fi
+            ;;
+    esac
 }
