@@ -179,7 +179,9 @@ inputs:
       mode 0600 and the path is exported as `APK_PRIVATE_KEY_PATH` for
       subsequent steps and the anodizer config to consume. The matching
       public key is derived via `openssl rsa -pubout`, exported as
-      `APK_PUBLIC_KEY_PATH`, and copied into `./dist/` as
+      `APK_PUBLIC_KEY_PATH`, and copied into the dist directory (the
+      configured `dist:`, relative to the directory of the config
+      `-f`/`--config` in `args` names, else the workdir) as
       `<repo>-apk-signing-key.rsa.pub` so consumers can attach it as
       a release asset via `release.extra_files`; apk verifiers install
       that file under `/etc/apk/keys/` before `apk add`-ing a signed
@@ -637,6 +639,7 @@ runs:
       working-directory: ${{ inputs.workdir }}
       env:
         APK_PRIVATE_KEY_INPUT: ${{ inputs.apk-private-key }}
+        ANODIZER_ARGS: ${{ inputs.args }}
       run: "${GITHUB_ACTION_PATH}/scripts/keys/apk.sh"
 
     - name: Write cosign key
@@ -722,6 +725,8 @@ runs:
       id: split-matrix
       shell: bash
       working-directory: ${{ inputs.workdir }}
+      env:
+        ANODIZER_ARGS: ${{ inputs.args }}
       run: "${GITHUB_ACTION_PATH}/scripts/workspace/split-matrix.sh"
 
     # -------------------------------------------------------------------------
