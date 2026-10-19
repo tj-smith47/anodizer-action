@@ -123,11 +123,16 @@ anodizer_args_words() {
 
 # Echo the value of the last occurrence of an option in ANODIZER_ARGV, read
 # the way clap reads it: `<long> <v>`, `<long>=<v>`, and for a short option
-# `<short> <v>`, `<short>=<v>` and `<short><v>`. Options after `--` are
-# operands. $1 is the long name (`--config`), $2 the short one or empty.
-# Returns 1 when the option is absent, 2 when the args do not parse.
+# `<short> <v>`, `<short>=<v>` and `<short><v>`, also at the end of a
+# cluster of anodizer's boolean shorts (`-qf p`, `-qfp`, `-qf=p`; the
+# booleans are -q, -y, -h and -V). A cluster holding another letter
+# (`-vf`, which clap refuses, or `-pf`, where -p takes the rest as its
+# value) names no option. Options after `--` are operands. $1 is the long
+# name (`--config`), $2 the short one or empty. Returns 1 when the option
+# is absent, 2 when the args do not parse.
 anodizer_args_option() {
     local long="$1" short="${2:-}" tok value="" found=0 i=0 n
+    local cluster="^-[qyhV]+${short#-}(.*)\$"
     anodizer_args_words || return 2
     n=${#ANODIZER_ARGV[@]}
     while [ "$i" -lt "$n" ]; do
@@ -147,6 +152,15 @@ anodizer_args_option() {
             value="${tok#"$short"}"
             value="${value#=}"
             found=1
+        elif [ -n "$short" ] && [[ "$tok" =~ $cluster ]]; then
+            if [ -n "${BASH_REMATCH[1]}" ]; then
+                value="${BASH_REMATCH[1]#=}"
+                found=1
+            elif [ $((i + 1)) -lt "$n" ]; then
+                i=$((i + 1))
+                value="${ANODIZER_ARGV[$i]}"
+                found=1
+            fi
         fi
         i=$((i + 1))
     done

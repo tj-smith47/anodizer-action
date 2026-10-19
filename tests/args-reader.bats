@@ -5,7 +5,8 @@
 #
 # Each spelling clap accepts is read: `-f <p>`, `-f<p>`, `-f=<p>`,
 # `--config <p>`, `--config=<p>`, `--dist <p>`, `--dist=<p>`, a path holding
-# a space in single and double quotes, the last occurrence winning. A
+# a space in single and double quotes, `-f` ending a cluster of boolean
+# shorts (`-qf <p>`, `-qf<p>`, `-qf=<p>`), the last occurrence winning. A
 # `--dist` in the args wins over the config's `dist`, as written against the
 # workdir; a config's relative `dist` stays under the config's directory.
 
@@ -198,6 +199,86 @@ _script() {
 
 @test "config: a word after -- is an operand" {
     _lib 'release -- -f a.yaml' anodizer_args_config
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+}
+
+# ── a cluster of boolean shorts ending in -f ─────────────────────────
+
+@test "config: -qf <p>" {
+    _lib '-qf sub/x.yaml check config' anodizer_args_config
+    [ "$status" -eq 0 ]
+    [ "$output" = "sub/x.yaml" ]
+}
+
+@test "config: -qf<p> attached" {
+    _lib '-qfsub/x.yaml check config' anodizer_args_config
+    [ "$status" -eq 0 ]
+    [ "$output" = "sub/x.yaml" ]
+}
+
+@test "config: -qf=<p>" {
+    _lib '-qf=sub/x.yaml check config' anodizer_args_config
+    [ "$status" -eq 0 ]
+    [ "$output" = "sub/x.yaml" ]
+}
+
+@test "config: -yf <p>" {
+    _lib 'bump -yf sub/x.yaml' anodizer_args_config
+    [ "$status" -eq 0 ]
+    [ "$output" = "sub/x.yaml" ]
+}
+
+@test "config: -qyf <p>" {
+    _lib 'bump -qyf sub/x.yaml' anodizer_args_config
+    [ "$status" -eq 0 ]
+    [ "$output" = "sub/x.yaml" ]
+}
+
+@test "config: -Vf <p> and -hf<p>" {
+    _lib '-Vf sub/x.yaml' anodizer_args_config
+    [ "$status" -eq 0 ]
+    [ "$output" = "sub/x.yaml" ]
+    _lib '-hfsub/x.yaml' anodizer_args_config
+    [ "$status" -eq 0 ]
+    [ "$output" = "sub/x.yaml" ]
+}
+
+@test "config: -vf <p> is not read, since anodizer has no -v and refuses it" {
+    _lib '-vf sub/x.yaml check config' anodizer_args_config
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+}
+
+@test "config: -pf <p> is not read, since -p takes f as its value" {
+    _lib 'release -pf sub/x.yaml' anodizer_args_config
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+}
+
+@test "config: -of x is not read, since -o takes f as its value" {
+    _lib 'build -of x' anodizer_args_config
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+}
+
+@test "config: a cluster then a later --config -> the later one wins" {
+    _lib '-qf a.yaml check config --config other.yaml' anodizer_args_config
+    [ "$status" -eq 0 ]
+    [ "$output" = "other.yaml" ]
+    _lib '--config other.yaml -qf a.yaml check config' anodizer_args_config
+    [ "$status" -eq 0 ]
+    [ "$output" = "a.yaml" ]
+}
+
+@test "config: a cluster after -- is an operand" {
+    _lib 'release -- -qf a.yaml' anodizer_args_config
+    [ "$status" -eq 1 ]
+    [ -z "$output" ]
+}
+
+@test "config: a cluster ending in f with no value and no next word is rc 1" {
+    _lib 'check config -qf' anodizer_args_config
     [ "$status" -eq 1 ]
     [ -z "$output" ]
 }
