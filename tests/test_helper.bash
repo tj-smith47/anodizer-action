@@ -195,11 +195,13 @@ curated_bin() {
     fi
     mkdir -p "$dir"
     local d f base
-    # /mingw64/bin is where Git-Bash keeps git, curl, gpg and the rest of the
-    # MSYS toolchain — omitting it curated away the very tools the code under
-    # test probes for, and the arms that need them died on a `requires git on
+    # Git-Bash keeps git, curl, gpg and the rest of its native toolchain in one
+    # MSYS2 environment prefix, and which one depends on the release: /mingw64
+    # up to Git for Windows 2.55, /ucrt64 for x64 from 2.56, /clangarm64 on
+    # arm64. Omitting the live one curates away the very tools the code under
+    # test probes for, and the arms that need them die on a `requires git on
     # PATH` guard instead of running.
-    for d in /usr/bin /bin /usr/local/bin /mingw64/bin; do
+    for d in /usr/bin /bin /usr/local/bin /ucrt64/bin /mingw64/bin /clangarm64/bin; do
         [ -d "$d" ] || continue
         for f in "$d"/*; do
             base="${f##*/}"
