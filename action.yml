@@ -336,7 +336,7 @@ outputs:
     description: "Previous tag `anodizer tag` bumped from. Empty when there was none (first release)."
     value: ${{ steps.outputs.outputs.old-tag }}
   part:
-    description: "Semver part bumped by `anodizer tag`: `major` | `minor` | `patch` | `none` | `custom` | `initial` (a first tag, cut at the manifest version)."
+    description: "How `anodizer tag` chose the version: `major` | `minor` | `patch` (previous tag bumped) | `initial` (first tag of the family) | `custom` (`--version` or `tag.custom_tag`) | `manifest` (Cargo.toml version ahead of the bump) | `none` (nothing cut)."
     value: ${{ steps.outputs.outputs.part }}
   tagged:
     description: >
