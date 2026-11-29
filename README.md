@@ -159,7 +159,7 @@ Pass them via the job/step `env:` block.
 | `metadata` | Contents of `dist/metadata.json` (build result metadata JSON). |
 | `new-tag` | Tag `anodizer tag` created this run (e.g. `v1.2.3`), for single-crate and lockstep-workspace repos. Empty when no tag was cut. Per-crate workspaces use `crates`/`versions` instead. |
 | `old-tag` | Previous tag `anodizer tag` bumped from. Empty on a first release. |
-| `part` | Semver part bumped: `major` / `minor` / `patch` / `none` / `custom`. |
+| `part` | Semver part bumped: `major` / `minor` / `patch` / `none` / `custom` / `initial` (a first tag, cut at the manifest version). |
 | `release-url` | URL of the created GitHub release (extracted from `metadata.json`). |
 | `split-matrix` | JSON matrix for `strategy.matrix` covering all configured build targets, derived from the anodizer config when `install-only: true`. Each entry has `os`, `target`, and `artifact`. See [Derive the build matrix from config](#derive-the-build-matrix-from-config-split-matrix). |
 | `tagged` | `'true'` when this run cut a new tag (`new-tag` non-empty and differs from `old-tag`), `'false'` on a no-op. Gate downstream release jobs on this for single-crate / lockstep repos. |
