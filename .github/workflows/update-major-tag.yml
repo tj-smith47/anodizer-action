@@ -8,13 +8,10 @@ name: Update Major Tag (manual recovery)
 # trigger this from the Actions UI to rebuild it from current master
 # HEAD.
 #
-# IMPORTANT: GITHUB_TOKEN (which is what this workflow uses) cannot
-# create or non-fast-forward-update a tag ref to an arbitrary commit
-# that the running workflow is not tied to — both POST git/refs and
-# PATCH git/refs/<tag> return 403 "Resource not accessible by
-# integration". The action used here (richardsimko/update-tag@v1) only
-# works because GitHub allows the workflow's own GITHUB_SHA (= master
-# HEAD at workflow_dispatch time) to be the tag target.
+# The tag ruleset refuses every update of refs/tags/v* from GITHUB_TOKEN,
+# so the push goes over the deploy key held by the `release` environment,
+# which only a run from master can read. The tag always lands on the
+# commit this run was dispatched at (master HEAD).
 #
 # So: to retarget v1 at an older release, first push a revert (or
 # cherry-pick) of that release's tip to master, then trigger this
@@ -30,27 +27,25 @@ on:
         default: 'v1'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   update-major-tag:
     name: Rebuild major tag from master HEAD
     runs-on: ubuntu-latest
+    # Holds MAJOR_TAG_DEPLOY_KEY and deploys from master only.
+    environment: release
     steps:
-      - name: Validate major tag shape
-        env:
-          MAJOR: ${{ inputs.major }}
-        run: |
-          set -euo pipefail
-          if [[ ! "$MAJOR" =~ ^v[0-9]+$ ]]; then
-            echo "Input 'major' must be of the form vN (e.g. v1), got: $MAJOR" >&2
-            exit 1
-          fi
-          echo "Will retarget tag $MAJOR to master HEAD."
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate action.yml manifest
+        run: bash scripts/validate/action-manifest.sh action.yml
 
       - name: Force-update major tag to master HEAD
-        uses: richardsimko/update-tag@v3
-        with:
-          tag_name: ${{ inputs.major }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MAJOR_TAG_DEPLOY_KEY: ${{ secrets.MAJOR_TAG_DEPLOY_KEY }}
+          MAJOR: ${{ inputs.major }}
+        run: bash scripts/release/move-major-tag.sh "$MAJOR" "$GITHUB_SHA"

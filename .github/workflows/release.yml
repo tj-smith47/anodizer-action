@@ -33,6 +33,8 @@ jobs:
     name: semantic-release
     needs: validate
     runs-on: ubuntu-latest
+    # Holds MAJOR_TAG_DEPLOY_KEY and deploys from master only.
+    environment: release
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -55,11 +57,11 @@ jobs:
       # the default GITHUB_TOKEN do NOT fire downstream workflows
       # (GitHub's recursive-trigger guard). The standalone
       # update-major-tag.yml is kept for workflow_dispatch / manual
-      # recovery, but the live path is this step.
+      # recovery, but the live path is this step. The tag ruleset refuses
+      # GITHUB_TOKEN, so the push goes over the environment's deploy key.
       - name: Force-update major tag
         if: steps.semantic.outputs.new_release_published == 'true'
-        uses: richardsimko/update-tag@v3
-        with:
-          tag_name: v${{ steps.semantic.outputs.new_release_major_version }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MAJOR_TAG_DEPLOY_KEY: ${{ secrets.MAJOR_TAG_DEPLOY_KEY }}
+          MAJOR: v${{ steps.semantic.outputs.new_release_major_version }}
+        run: bash scripts/release/move-major-tag.sh "$MAJOR" "$GITHUB_SHA"
