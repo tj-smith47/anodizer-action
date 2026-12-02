@@ -428,6 +428,52 @@ STUB
     grep -q 'squashfs-tools' "$SUDO_LOG"
 }
 
+# A Python with no pygit2 wheel (3.14, Ubuntu 26.04) compiles it, so the
+# compiler and the Python and libgit2 headers are installed first; any other
+# Python asks for none of them.
+_run_pygit2_case() {
+    cat > "${FAKE_BIN}/pipx" <<STUB
+#!/usr/bin/env bash
+mkdir -p "\$HOME/.local/bin"
+printf '#!/usr/bin/env bash\nexit 0\n' > "\$HOME/.local/bin/snapcraft"
+chmod +x "\$HOME/.local/bin/snapcraft"
+exit 0
+STUB
+    chmod +x "${FAKE_BIN}/pipx"
+    run env \
+        GITHUB_ACTION_PATH="${REPO_ROOT}" \
+        NO_COLOR=1 \
+        RUNNER_ARCH="X64" \
+        RUNNER_OS="Linux" \
+        RUNNER_TEMP="${RUNNER_TEMP_DIR}" \
+        GITHUB_PATH="${GITHUB_PATH_FILE}" \
+        FIXTURE_LOCK="${FIXTURE_LOCK}" \
+        SUDO_LOG="${SUDO_LOG}" \
+        PATH="${CONTROLLED_PATH}" \
+        bash -c "
+            source '${REPO_ROOT}/scripts/install/deps.sh'
+            brew_install() { :; }
+            skip_unsupported_os() { :; }
+            _squashfs_tools_available() { return 0; }
+            _snapcraft_pygit2_needs_build_deps() { return $1; }
+            install_snapcraft
+        "
+}
+
+@test "snapcraft: a Python with no pygit2 wheel gets the compiler and headers first" {
+    _require_tomllib
+    _run_pygit2_case 0
+    [ "$status" -eq 0 ]
+    grep -q 'apt-get install .*gcc python3-dev libgit2-dev' "$SUDO_LOG"
+}
+
+@test "snapcraft: a Python with a pygit2 wheel installs no compiler or headers" {
+    _require_tomllib
+    _run_pygit2_case 1
+    [ "$status" -eq 0 ]
+    ! grep -q 'libgit2-dev' "$SUDO_LOG" 2> /dev/null
+}
+
 # ── Test 10: unsquashfs missing + no apt-get → loud fail naming squashfs-tools
 
 @test "snapcraft: missing unsquashfs and no apt-get fails with squashfs-tools message" {

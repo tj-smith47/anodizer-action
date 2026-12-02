@@ -433,6 +433,14 @@ PYEOF
 # tag's uv.lock as a pip constraints file — an unconstrained resolve picks
 # a newer craft-application whose lifecycle-command API breaks snapcraft at
 # import time.
+# Returns 0 when pip has to compile pygit2: the version snapcraft's lock
+# names publishes no wheel for Python 3.14 (Ubuntu 26.04), and its source
+# build needs a compiler plus the Python and libgit2 headers. Overridable in
+# tests.
+_snapcraft_pygit2_needs_build_deps() {
+    python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 14) else 1)' \
+        && [ ! -e /usr/include/git2.h ]
+}
 snapcraft_install_linux_pip() {
     local version="${SNAPCRAFT_VERSION:-$SNAPCRAFT_DEFAULT_VERSION}"
     command -v python3 > /dev/null 2>&1 \
@@ -455,6 +463,9 @@ snapcraft_install_linux_pip() {
     # ToolMissingError() at runtime, not at install time.
     _squashfs_tools_available \
         || apt_needs+=(squashfs-tools)
+    if _snapcraft_pygit2_needs_build_deps; then
+        apt_needs+=(gcc python3-dev libgit2-dev)
+    fi
     if [ "${#apt_needs[@]}" -gt 0 ]; then
         if ! command -v apt-get > /dev/null 2>&1; then
             # No apt-get: fail with actionable guidance naming the missing tool.
