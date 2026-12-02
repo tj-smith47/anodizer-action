@@ -902,11 +902,14 @@ install_create_dmg() {
 # Cross-bundling also has to EXECUTE target-arch binaries: flatpak-builder
 # runs the manifest's build-commands inside the target-arch sandbox (bwrap +
 # the target Sdk's own /bin/sh), which an x86_64 host can only run through
-# qemu-user emulation. qemu-user-static ships the STATIC qemu-aarch64 (bwrap's
-# sandbox carries no host libraries) and, via binfmt-support, registers the
-# handler with the F ("fix-binary") flag so it survives the sandbox's mount
-# namespace — without it flatpak-builder dies with
-# `bwrap: execvp /bin/sh: Exec format error`.
+# qemu-user emulation. The emulator must be the STATIC qemu-aarch64 (bwrap's
+# sandbox carries no host libraries), registered with the F ("fix-binary")
+# flag so it survives the sandbox's mount namespace — without it
+# flatpak-builder dies with `bwrap: execvp /bin/sh: Exec format error`.
+# Through Ubuntu 24.04 that is qemu-user-static, registered by binfmt-support.
+# From Ubuntu 26.04 qemu-user-static is a virtual package apt refuses to
+# install by name: qemu-user-binfmt provides it, depends on the now-static
+# qemu-user, and registers through systemd-binfmt.
 #
 # RUNTIME_VERSION tracks the branch anodizer's flatpaks: blocks pin
 # (`runtime_version: "24.08"`); override with FLATPAK_RUNTIME_VERSION to
@@ -914,20 +917,48 @@ install_create_dmg() {
 # flathub remote is added first (idempotent via --if-not-exists).
 FLATPAK_DEFAULT_RUNTIME_VERSION="24.08"
 FLATPAK_DEFAULT_ARCHES="x86_64 aarch64"
+# Returns 0 when apt can install qemu-user-static by name (a real package
+# through Ubuntu 24.04, a virtual one from 26.04).
+_qemu_user_static_installable() {
+    apt-cache policy qemu-user-static 2> /dev/null | grep -q 'Candidate: [^(]'
+}
+# Returns 0 when the kernel has a qemu handler registered for the arch;
+# overridable in tests, which have no binfmt_misc to read.
+_qemu_binfmt_registered() {
+    [ -e "/proc/sys/fs/binfmt_misc/qemu-$1" ]
+}
 install_flatpak() {
     case "$RUNNER_OS" in
         Linux)
             # apt_queue + an inline flush: the runtime install below needs the
             # `flatpak` binary present, so the batch must land before it runs.
-            # qemu-user-static + binfmt-support enable the aarch64 sandbox exec
-            # described above; they queue with flatpak so one apt round installs all.
+            # The qemu packages enable the aarch64 sandbox exec described
+            # above; they queue with flatpak so one apt round installs all.
             apt_queue flatpak flatpak
             apt_queue flatpak-builder flatpak-builder
-            apt_queue qemu-user-static qemu-user-static
-            apt_queue binfmt-support binfmt-support
+            # The candidate is read from the index, so it must be current.
+            apt_update_once
+            if _qemu_user_static_installable; then
+                apt_queue qemu-user-static qemu-user-static
+                apt_queue binfmt-support binfmt-support
+            else
+                apt_queue qemu-user-binfmt qemu-user-binfmt
+            fi
             apt_flush
             local runtime_version="${FLATPAK_RUNTIME_VERSION:-$FLATPAK_DEFAULT_RUNTIME_VERSION}"
             local fp_arches="${FLATPAK_ARCHES:-$FLATPAK_DEFAULT_ARCHES}"
+            # qemu-user-binfmt has no postinst of its own: its handlers load
+            # when systemd-binfmt next runs, so run it when one is missing.
+            local fp_foreign host_arch
+            host_arch="$(uname -m)"
+            for fp_foreign in $fp_arches; do
+                [ "$fp_foreign" = "$host_arch" ] && continue
+                _qemu_binfmt_registered "$fp_foreign" && continue
+                anodizer::run_quiet sudo systemctl restart systemd-binfmt.service \
+                    || gha_fail "flatpak: restarting systemd-binfmt to register the qemu-${fp_foreign} handler failed"
+                _qemu_binfmt_registered "$fp_foreign" \
+                    || gha_fail "flatpak: no qemu-${fp_foreign} binfmt handler is registered, so flatpak-builder cannot run ${fp_foreign} build commands on this ${host_arch} runner"
+            done
             # System-wide remote + runtimes so a non-root `flatpak-builder` and
             # the later `anodizer release` step share one installation.
             anodizer::run_quiet sudo flatpak remote-add --if-not-exists flathub \
@@ -940,7 +971,7 @@ install_flatpak() {
                     "org.freedesktop.Sdk//${runtime_version}" \
                     || gha_fail "flatpak: installing org.freedesktop.Platform + Sdk (${fp_arch}//${runtime_version}) failed"
             done
-            anodizer::vok "flatpak + flatpak-builder + qemu-user-static + runtime ${runtime_version} (Platform + Sdk: ${fp_arches}) installed"
+            anodizer::vok "flatpak + flatpak-builder + qemu-user + runtime ${runtime_version} (Platform + Sdk: ${fp_arches}) installed"
             _INSTALLER_EMITTED_OK=1
             ;;
         macOS|Windows) skip_unsupported_os flatpak-builder "Linux-only (flatpaks: config requires a Linux runner)" ;;

@@ -94,7 +94,7 @@ Translation from the binary anodizer reports to the installer the action runs:
 | `upx` | `upx` | |
 | `makensis` | `nsis` | |
 | `hdiutil` / `genisoimage` / `mkisofs` | `create-dmg` | The dmg stage's interchangeable binaries; any already on `PATH` (macOS `hdiutil`) satisfies it with no install. |
-| `flatpak`, `flatpak-builder` | `flatpak` | The flatpak installer provisions both, plus the freedesktop Platform+SDK for each `FLATPAK_ARCHES` arch and `qemu-user-static`/`binfmt-support` so an x86_64 runner can cross-bundle the aarch64 app (flatpak-builder executes the manifest's build-commands inside the target-arch sandbox). deps.sh skips it off Linux. |
+| `flatpak`, `flatpak-builder` | `flatpak` | The flatpak installer provisions both, plus the freedesktop Platform+SDK for each `FLATPAK_ARCHES` arch and the static qemu-user emulators (`qemu-user-static` + `binfmt-support` through Ubuntu 24.04, `qemu-user-binfmt` from 26.04) so an x86_64 runner can cross-bundle the aarch64 app (flatpak-builder executes the manifest's build-commands inside the target-arch sandbox). deps.sh skips it off Linux. |
 | `linuxdeploy` | `linuxdeploy` | deps.sh skips it off Linux. |
 | `alejandra` | `alejandra` | nix publisher formatter. **See the gap note below.** |
 | `rcodesign` | `rcodesign` | Cross-platform notarization (`notarize.macos:`). |
