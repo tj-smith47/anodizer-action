@@ -5,7 +5,7 @@
 # pkgbuild drives anodizer's `pkgs:` stage (crates/stage-pkg). On macOS the
 # native `pkgbuild` ships with the Xcode Command Line Tools (no install). On
 # Linux the stage assembles the flat XAR package by hand from `xar` + `mkbom`
-# + `cpio` (gzip in-process). Ubuntu 24.04 (noble) dropped the `xar` package
+# + `cpio` (gzip in-process). Ubuntu 24.04 has no `xar` package, 26.04 a newer one,
 # and bomutils was never packaged, so the installer builds BOTH from source
 # (mackyle/xar via autotools; bomutils via make), guarded by `command -v` so a
 # runner image that already ships them skips the build. macOS .pkg is a macOS

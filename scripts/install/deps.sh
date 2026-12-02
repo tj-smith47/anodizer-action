@@ -985,9 +985,9 @@ install_pkgbuild() {
         Linux)
             # The Linux .pkg path assembles the flat XAR package by hand:
             # cpio+gzip (base image) for the Payload, xar to flatten, and mkbom
-            # for the Bom. Neither is packaged for Ubuntu 24.04 — noble dropped
-            # the `xar` package and bomutils was never packaged — so build both
-            # from source. The command-v guards let a runner image that already
+            # for the Bom. Ubuntu 24.04 has no `xar` package, 26.04 has a newer
+            # one than this source, and bomutils was never packaged — so build
+            # both from source, the same on every image. The command-v guards let a runner image that already
             # ships them (e.g. the self-hosted base image) skip the build, and
             # gate the autotools build-deps so they are only pulled when needed.
             if ! command -v xar > /dev/null 2>&1; then
@@ -1015,6 +1015,9 @@ install_pkgbuild() {
                 # form. Prime the autoconf cache to skip the bogus probe (the
                 # standard distro fix) and silence the deprecation warnings the
                 # legacy macros emit so a -Werror default cannot fail the build.
+                # lib/linuxattr.c calls malloc/free without including stdlib.h,
+                # an error since gcc 14 (Ubuntu 26.04 ships gcc 15), so the
+                # header is force-included.
                 # EXPORT the override (xar's autogen.sh runs ./configure itself,
                 # which must inherit it) and pass --noconfigure so autogen only
                 # generates configure — we run the primed configure exactly once.
@@ -1024,7 +1027,7 @@ install_pkgbuild() {
                 anodizer::run_quiet bash -c '
                     cd "$1/xar" \
                         && export ac_cv_lib_crypto_OpenSSL_add_all_ciphers=yes \
-                                  CFLAGS="-O2 -Wno-deprecated-declarations" \
+                                  CFLAGS="-O2 -Wno-deprecated-declarations -include stdlib.h" \
                         && ./autogen.sh --noconfigure \
                         && ./configure \
                         && make' _ "$xsrc" \
