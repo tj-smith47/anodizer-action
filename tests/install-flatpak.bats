@@ -79,7 +79,8 @@ _BINFMT_STUB='_qemu_binfmt_registered() {
         *) return 0 ;;
     esac
 }
-uname() { echo x86_64; }'
+uname() { echo x86_64; }
+_systemd_is_init() { [ -z "${NO_SYSTEMD:-}" ]; }'
 
 teardown() {
     common_teardown
@@ -170,11 +171,20 @@ _run_dispatch_flatpak() {
     grep -q 'flatpak install .*--arch=aarch64' "$SUDO_LOG"
 }
 
-@test "flatpak: an aarch64 handler that never registers fails naming the arch" {
+@test "flatpak: an aarch64 handler that never registers warns naming the arch and installs" {
     _run_install_flatpak RUNNER_OS="Linux" QEMU_BINFMT="missing"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"no qemu-aarch64 binfmt handler is registered"* ]]
-    ! grep -q 'flatpak install' "$SUDO_LOG"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"::warning::flatpak: no qemu-aarch64 binfmt handler is registered"* ]]
+    grep -q 'systemctl restart systemd-binfmt.service' "$SUDO_LOG"
+    grep -q 'flatpak install .*--arch=aarch64' "$SUDO_LOG"
+}
+
+@test "flatpak: a runner without systemd warns and runs no systemctl" {
+    _run_install_flatpak RUNNER_OS="Linux" QEMU_BINFMT="missing" NO_SYSTEMD=1
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"::warning::flatpak: no qemu-aarch64 binfmt handler is registered"* ]]
+    ! grep -q 'systemctl' "$SUDO_LOG"
+    grep -q 'flatpak install .*--arch=aarch64' "$SUDO_LOG"
 }
 
 @test "flatpak: a host-arch-only bundle asks for no handler" {

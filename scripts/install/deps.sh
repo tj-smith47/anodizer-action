@@ -938,6 +938,11 @@ _qemu_user_static_installable() {
 _qemu_binfmt_registered() {
     [ -e "/proc/sys/fs/binfmt_misc/qemu-$1" ]
 }
+# Returns 0 when systemd is the init system, so systemctl can be used; a
+# container has none. Overridable in tests.
+_systemd_is_init() {
+    [ -d /run/systemd/system ]
+}
 install_flatpak() {
     case "$RUNNER_OS" in
         Linux)
@@ -960,15 +965,19 @@ install_flatpak() {
             local fp_arches="${FLATPAK_ARCHES:-$FLATPAK_DEFAULT_ARCHES}"
             # qemu-user-binfmt has no postinst of its own: its handlers load
             # when systemd-binfmt next runs, so run it when one is missing.
+            # A handler still missing is a warning: a containerised runner
+            # (no systemd, the host kernel's handler table) cannot register
+            # one, and a job that only publishes there never needs it.
             local fp_foreign host_arch
             host_arch="$(uname -m)"
             for fp_foreign in $fp_arches; do
                 [ "$fp_foreign" = "$host_arch" ] && continue
                 _qemu_binfmt_registered "$fp_foreign" && continue
-                anodizer::run_quiet sudo systemctl restart systemd-binfmt.service \
-                    || gha_fail "flatpak: restarting systemd-binfmt to register the qemu-${fp_foreign} handler failed"
+                if _systemd_is_init; then
+                    anodizer::run_quiet sudo systemctl restart systemd-binfmt.service || true
+                fi
                 _qemu_binfmt_registered "$fp_foreign" \
-                    || gha_fail "flatpak: no qemu-${fp_foreign} binfmt handler is registered, so flatpak-builder cannot run ${fp_foreign} build commands on this ${host_arch} runner"
+                    || gha_warning "flatpak: no qemu-${fp_foreign} binfmt handler is registered on this ${host_arch} runner; a flatpak build for ${fp_foreign} will fail with 'bwrap: execvp /bin/sh: Exec format error' (a job that builds no flatpak is unaffected)"
             done
             # System-wide remote + runtimes so a non-root `flatpak-builder` and
             # the later `anodizer release` step share one installation.
