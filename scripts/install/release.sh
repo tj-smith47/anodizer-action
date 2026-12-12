@@ -40,7 +40,10 @@ gha_group_end
 gha_section Extracting "${archive}"
 mkdir -p "$install_dir"
 if [ "$EXT" = "zip" ]; then
-    unzip -q -o "${tmpdir}/${archive}" -d "$install_dir"
+    # Only the windows archive is a zip, and the windows runner image's Git
+    # Bash no longer ships unzip. Windows PowerShell is on every windows host,
+    # self-hosted ones included, where pwsh may be missing.
+    powershell -NoProfile -NonInteractive -Command "Expand-Archive -Force -LiteralPath '$(cygpath -w "${tmpdir}/${archive}")' -DestinationPath '$(cygpath -w "$install_dir")'"
 else
     tar -xzf "${tmpdir}/${archive}" -C "$install_dir"
 fi
